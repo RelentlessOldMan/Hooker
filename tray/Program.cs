@@ -1156,7 +1156,7 @@ sealed class WidgetForm : Form
     }
 
     // Is this pid still the process Claude registered? Dead = no such process, it has exited, or the
-    // pid now belongs to a different process (a crashed Claude's pid reused): its exe name or creation
+    // pid now belongs to a different process (a crashed Claude's pid reused): its creation
     // time differs from what the hook recorded, or else from what WE saw the first time this pid was
     // listed. All of it comes from Windows, the same call on both sides, so it matches exactly for
     // the same process however Claude is installed. Deliberately NOT compared against the entry's procStart:
@@ -1183,7 +1183,10 @@ sealed class WidgetForm : Form
                 || !GetProcessTimes(h, out long created, out _, out _, out _)) return true;
             var now = (Name: Path.GetFileName(sb.ToString()), Created: created);
             if (!pidSeen.TryGetValue(pid, out var first)) { pidSeen[pid] = now; return true; }
-            return first.Created == now.Created && string.Equals(first.Name, now.Name, StringComparison.OrdinalIgnoreCase);
+            // Same pid + same creation time IS the same process. The exe name is NOT compared: Claude's
+            // self-update renames the running binary (claude.exe -> claude.exe.old.<ts>.<pid>), which
+            // changes the name every live Claude reports, and evicted all their tiles at once (v1.0.37).
+            return first.Created == now.Created;
         }
         finally { CloseHandle(h); }
     }
