@@ -369,6 +369,8 @@ static class Owner
 // every tool call.
 static class Usage
 {
+    public const string Quiet = "Shown only when it changes; no line means unchanged.";
+
     public static string? Line(string file, string seenPath)
     {
         try
@@ -383,7 +385,8 @@ static class Usage
             var line = $"Weekly usage: {whole}%";
             if (resets > 0)
                 line += " (resets " + DateTimeOffset.FromUnixTimeSeconds(resets).ToLocalTime().ToString("ddd HH:mm") + ")";
-            return line;
+            // Silence between lines is easy to misread as "no reading", so the line says what it means.
+            return line + ". " + Quiet;
         }
         catch { return null; }
     }

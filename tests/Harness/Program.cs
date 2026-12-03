@@ -644,18 +644,19 @@ static class Scenarios
             var a = e.NewClaude(); var s = Sid();
             var b = e.NewClaude(); var s2 = Sid();
             e.Start(a, s); e.Start(b, s2);
+            const string Quiet = "Shown only when it changes; no line means unchanged.";
             var resets = DateTimeOffset.UtcNow.AddDays(2).ToUnixTimeSeconds();
             var when = DateTimeOffset.FromUnixTimeSeconds(resets).ToLocalTime().ToString("ddd HH:mm");
             e.WriteUsage(65, resets);
-            e.Expect(e.Usage(a, s) == $"Weekly usage: 65% (resets {when})", "told on its first tool call");
+            e.Expect(e.Usage(a, s) == $"Weekly usage: 65% (resets {when}). {Quiet}", "told on its first tool call");
             e.Expect(e.Usage(a, s) == "", "silent while it hasn't changed");
             e.WriteUsage(65.4, resets);
             e.Expect(e.Usage(a, s) == "", "silent while the whole number hasn't changed");
             e.WriteUsage(65.5, resets);
-            e.Expect(e.Usage(a, s) == $"Weekly usage: 66% (resets {when})", "told when it moves");
-            e.Expect(e.Usage(b, s2) == $"Weekly usage: 66% (resets {when})", "each session keeps its own tally");
+            e.Expect(e.Usage(a, s) == $"Weekly usage: 66% (resets {when}). {Quiet}", "told when it moves");
+            e.Expect(e.Usage(b, s2) == $"Weekly usage: 66% (resets {when}). {Quiet}", "each session keeps its own tally");
             e.WriteUsageRaw("{\"sevenDay\":{\"usedPercentage\":70}}");
-            e.Expect(e.Usage(a, s) == "Weekly usage: 70%", "no reset time: just the number");
+            e.Expect(e.Usage(a, s) == "Weekly usage: 70%. " + Quiet, "no reset time: just the number");
         }),
         ("weekly usage: a missing or bad file says nothing", () =>
         {

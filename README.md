@@ -85,7 +85,7 @@ hooks  (hook.exe)         --writes--> ...\.claude\hooker\sessions\<sid>.meta    
 - `AskUserQuestion` (a `PreToolUse`) → waiting (Claude needs you to pick)
 - `Stop`, `Notification` → waiting
 - `SessionEnd` → removes the session's files
-- `PostToolUse` → if [ClaudeWatch](https://github.com/RelentlessOldMan/ClaudeWatch) has written the week's usage to `~/.claude/claudewatch-usage.json`, tells the session `Weekly usage: 66% (resets Sat 10:00)` whenever the whole percentage changes, so a prompt like "work until the week hits 70%" can be followed. It only informs; without that file it does nothing
+- `PostToolUse` → if [ClaudeWatch](https://github.com/RelentlessOldMan/ClaudeWatch) has written the week's usage to `~/.claude/claudewatch-usage.json`, tells the session `Weekly usage: 66% (resets Sat 10:00). Shown only when it changes; no line means unchanged.` whenever the whole percentage changes, so a prompt like "work until the week hits 70%" can be followed. It only informs; without that file it does nothing
 
 The widget also reads Claude's internal per-session registry (`~/.claude/sessions/*.json`) for which sessions are live, their `/name` title and live busy status — **best-effort**: it's undocumented and may change between Claude versions, in which case tiles fall back to folder names + hook-based status (nothing breaks).
 
