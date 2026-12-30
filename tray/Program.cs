@@ -456,6 +456,15 @@ sealed class WidgetForm : Form
             // idle tick reconciles once the drag ends, instead of snapping home mid-drag.
             if (scr != _screenSig && !_moved) { _screenSig = scr; ReconcileDisplay("topology-poll"); }
 
+            // Something else moved us (desktop automation, a window manager): we only ever rest
+            // at home while it fits a monitor, so go straight back - before a resize below can
+            // mistake the stray spot for the one you chose.
+            if (_homeSet && !_moved && Location != _home && HomeFitsSomeScreen())
+            {
+                Log($"moved from home by something else: loc={Location.X},{Location.Y} -> home={_home.X},{_home.Y}");
+                Location = _home;
+            }
+
             if (ShouldHideForFullscreen() || (_order.Count == 0 && !_meterOn))
             {
                 if (Visible) { Visible = false; _tip.HideTip(); _hoverSid = ""; _hoverText = ""; }
@@ -475,7 +484,10 @@ sealed class WidgetForm : Form
                 // so a locked widget stays exactly where you put it (even over the taskbar).
                 if (anchorRight) Location = new Point(oldRight - want.Width, Location.Y);
                 if (!_locked) ClampX();
-                MarkHome();   // growth kept us where we belong — that new spot is the one to return to
+                // Home follows the anchored edge by the width change - never wherever we happen to be
+                // (something else may have moved us). Unlocked, an edge clamp is where it now lives.
+                RebaseHome();
+                if (!_locked) MarkHome();
                 UpdateRegion();
             }
             if (!Visible) Visible = true;
@@ -588,7 +600,11 @@ sealed class WidgetForm : Form
     // you return to your real display.
     void MarkHome() { if (FullyOnScreen() && HomeFitsSomeScreen()) { SetHome(Location); ComputeRel(); } }
 
-    void SetHome(Point p) { _home = p; _homeSet = true; _homeW = Width / _scale; }
+    void SetHome(Point p)
+    {
+        if (p != _home) Log($"home {_home.X},{_home.Y} -> {p.X},{p.Y}");
+        _home = p; _homeSet = true; _homeW = Width / _scale;
+    }
 
     // _home is a top-left corner captured when the strip was _homeW logical px wide. If it is now
     // a different width (restarted with more/fewer tiles, meter toggled), keep the ANCHORED edge

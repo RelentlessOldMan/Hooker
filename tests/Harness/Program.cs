@@ -639,6 +639,17 @@ static class Scenarios
             e.Until(() => e.Tile(T(s, a))?.Working == true, "listed again: Claude's own busy status shows");
             e.Hold(() => e.Has(T(s, a)), 2000, "tile stays");
         }),
+        ("a locked widget moved by something else goes back home", () =>
+        {
+            e.WriteConfig(locked: true);
+            e.StartWidget();
+            e.Until(() => e.Pos() is var p && p.X == p.HomeX && p.Y == p.HomeY, "resting at home");
+            var home = e.Pos();
+            e.Move(home.HomeX - 400, home.HomeY - 300);   // desktop automation shoves the window aside
+            e.Until(() => e.Pos() is var p && p.X == home.HomeX && p.Y == home.HomeY, "back at home");
+            e.Hold(() => e.Pos() is var p && p.HomeX == home.HomeX && p.HomeY == home.HomeY && p.X == p.HomeX && p.Y == p.HomeY,
+                1500, "home unchanged, and it stays there");
+        }),
         ("weekly usage reaches the session once per whole percent", () =>
         {
             var a = e.NewClaude(); var s = Sid();
@@ -804,6 +815,19 @@ sealed class Env
         File.Move(path + ".tmp", path, true);
         Until(() => !File.Exists(path), "widget took the click");
     }
+    // Something outside Hooker moving its window (desktop automation, a window manager).
+    public void Move(int x, int y) => Command($"move {x} {y}");
+    // Where the widget is and the home it would return to, as of its last tick.
+    public (int X, int Y, int HomeX, int HomeY) Pos()
+    {
+        for (int i = 0; ; i++)
+            try
+            {
+                var p = File.ReadAllText(Path.Combine(Home, "pos.now")).Split(' ').Select(int.Parse).ToArray();
+                return (p[0], p[1], p[2], p[3]);
+            }
+            catch (Exception ex) when (i < 20 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(20); }
+    }
 
     // ClaudeWatch's usage file, as its status line writes it (temp file, then rename).
     public string UsageFile => Path.Combine(Home, ".claude", "claudewatch-usage.json");
@@ -845,12 +869,12 @@ sealed class Env
     public List<string> SessionFiles() =>
         Directory.Exists(Sessions) ? Directory.GetFiles(Sessions).Select(f => Path.GetFileName(f)).ToList() : new();
 
-    public void WriteConfig(bool remember = false, Dictionary<string, long>? autopilot = null, List<string>? order = null)
+    public void WriteConfig(bool remember = false, Dictionary<string, long>? autopilot = null, List<string>? order = null, bool locked = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
         File.WriteAllText(Config, JsonSerializer.Serialize(new
         {
-            Order = order ?? new List<string>(), Dismissed = new List<string>(), Meter = false,
+            Order = order ?? new List<string>(), Dismissed = new List<string>(), Meter = false, Locked = locked,
             RememberAutopilot = remember, Autopilot = autopilot ?? new Dictionary<string, long>(),
         }));
     }

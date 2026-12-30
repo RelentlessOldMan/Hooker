@@ -45,7 +45,7 @@ function New-TestSrc($dir) {
     # scenario's widget flashed up on top of whatever you were doing. Refuse to ever show it.
     Edit-Src $dir 'tray\Program.cs' "bool ShouldHideForFullscreen()`n    {" "bool ShouldHideForFullscreen()`n    {`n        if (Environment.GetEnvironmentVariable(`"HOOKER_TEST_HIDDEN`") == `"1`") return true;"
     Edit-Src $dir 'tray\Program.cs' "sealed class WidgetForm : Form`n{" "sealed class WidgetForm : Form`n{`n    protected override void SetVisibleCore(bool value) => base.SetVisibleCore(value && Environment.GetEnvironmentVariable(`"HOOKER_TEST_HIDDEN`") != `"1`");"
-    Edit-Src $dir 'tray\Program.cs' "            SyncSessions();`n`n            // Poll the display topology" "            SyncSessions(); TestProbe.Dump(_order, _sessions); TestProbe.Run(ToggleSession, DismissSession);`n`n            // Poll the display topology"
+    Edit-Src $dir 'tray\Program.cs' "            SyncSessions();`n`n            // Poll the display topology" "            SyncSessions(); TestProbe.Dump(_order, _sessions); TestProbe.Pos(Location, _home); TestProbe.Run(ToggleSession, DismissSession, p => Location = p);`n`n            // Poll the display topology"
     # Nothing in the test copies may still reach the real profile, Claude config or widget.
     foreach ($f in Get-ChildItem $dir -Recurse -Filter *.cs) {
         $hit = Select-String -Path $f.FullName -Pattern 'UserProfile|USERPROFILE|HOMEPATH|HOMEDRIVE|CLAUDE_CONFIG_DIR|Hooker\.Widget\.SingleInstance' |
@@ -56,12 +56,25 @@ function New-TestSrc($dir) {
 
 // Test build only (added by tests\run-tests.ps1). Dump: a header "#<widget pid> <tick>", then the
 // tiles shown, left to right, one per line: "<tile> on|off working|waiting <count>". Run: clicks
-// asked for in cmd.txt, one per line: "toggle <tile>" (left-click) or "dismiss <tile>".
+// asked for in cmd.txt, one per line: "toggle <tile>" (left-click), "dismiss <tile>", or
+// "move <x> <y>" (something outside Hooker moving the window). Pos: "<x> <y> <homeX> <homeY>"
+// in pos.now.
 static class TestProbe
 {
     static long _ticks;
 
-    public static void Run(Action<string> toggle, Action<string> dismiss)
+    public static void Pos(Point loc, Point home)
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetEnvironmentVariable("HOOKER_TEST_HOME")!, "pos.now");
+            File.WriteAllText(path + ".tmp", $"{loc.X} {loc.Y} {home.X} {home.Y}");
+            File.Move(path + ".tmp", path, true);
+        }
+        catch { }
+    }
+
+    public static void Run(Action<string> toggle, Action<string> dismiss, Action<Point> move)
     {
         try
         {
@@ -72,6 +85,7 @@ static class TestProbe
             foreach (var line in lines)
             {
                 var p = line.Split(' ');
+                if (p.Length == 3 && p[0] == "move") { move(new Point(int.Parse(p[1]), int.Parse(p[2]))); continue; }
                 if (p.Length != 2) continue;
                 if (p[0] == "toggle") toggle(p[1]); else if (p[0] == "dismiss") dismiss(p[1]);
             }
@@ -237,6 +251,9 @@ $bugs = @(
     @{ Name = 'an out-of-date process record hides a live window'; File = 'tray\Program.cs'
        Find = 'if (rec == null && (written == 0 || written == was)) continue;'; Bug = 'if (written == 0 || written == was) continue;'
        Scenario = 'earlier process' },
+    @{ Name = 'a widget moved by something else stays where it was pushed'; File = 'tray\Program.cs'
+       Find = 'if (_homeSet && !_moved && Location != _home && HomeFitsSomeScreen())'; Bug = 'if (false)'
+       Scenario = 'moved by something else' },
     @{ Name = 'usage repeated on every tool call'; File = 'shim\Program.cs'
        Find = 'if (seen == whole.ToString()) return null;'; Bug = ''
        Scenario = 'once per whole percent' },
